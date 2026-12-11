@@ -26,7 +26,11 @@ def _sign(payload: bytes, secret: str) -> str:
 def check_password(candidate: str, settings: Settings) -> bool:
     if not settings.admin_password:
         return False
-    return hmac.compare_digest(candidate, settings.admin_password)
+    # Сравниваем байты: compare_digest не принимает не-ASCII строки.
+    # Иначе пароль с кириллицей или эмодзи роняет запрос вместо ответа 401.
+    return hmac.compare_digest(
+        candidate.encode("utf-8"), settings.admin_password.encode("utf-8")
+    )
 
 
 def make_token(settings: Settings) -> str:
@@ -43,15 +47,16 @@ def is_valid_token(token: str | None, settings: Settings) -> bool:
 
     try:
         payload, signature = token.rsplit(".", 1)
-    except ValueError:
+        payload_bytes = payload.encode("ascii")
+    except (ValueError, UnicodeEncodeError):
         return False
 
-    expected = _sign(payload.encode("ascii"), settings.session_secret)
-    if not hmac.compare_digest(signature, expected):
+    expected = _sign(payload_bytes, settings.session_secret).encode("ascii")
+    if not hmac.compare_digest(signature.encode("utf-8"), expected):
         return False
 
     try:
-        data = json.loads(base64.urlsafe_b64decode(payload.encode("ascii")))
+        data = json.loads(base64.urlsafe_b64decode(payload_bytes))
         return int(data.get("exp", 0)) > int(time.time())
     except (ValueError, json.JSONDecodeError, TypeError):
         return False
