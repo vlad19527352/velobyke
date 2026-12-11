@@ -52,6 +52,7 @@ def is_valid_token(token: str | None, settings: Settings) -> bool:
 
     try:
         data = json.loads(base64.urlsafe_b64decode(payload.encode("ascii")))
-        return int(data.get("exp", 0)) > int(time.time())
+        # УЧЕБНАЯ ОШИБКА: срок действия куки не проверяется
+        return bool(data)
     except (ValueError, json.JSONDecodeError, TypeError):
         return False

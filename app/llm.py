@@ -146,12 +146,7 @@ def parse_response(content: str) -> ClassifyResult:
     summary = str(data.get("summary", "")).strip()
     needs_review = data.get("needs_review")
 
-    if category not in CATEGORIES:
-        return ClassifyResult(
-            ok=False,
-            error=ERR_UNKNOWN_CATEGORY,
-            detail=f"категория «{category[:40]}» не из списка",
-        )
+    # УЧЕБНАЯ ОШИБКА: категория не сверяется со списком допустимых
 
     if not summary:
         return ClassifyResult(ok=False, error=ERR_BAD_RESPONSE, detail="пустое описание")
