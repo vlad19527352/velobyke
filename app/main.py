@@ -89,8 +89,7 @@ def validate(data: dict) -> tuple[dict[str, str], dict[str, str]]:
             elif len(digits) > 15:
                 errors["contact"] = "В номере телефона слишком много цифр."
 
-    # УЧЕБНАЯ ОШИБКА: проверка согласия на обработку данных отключена
-    if False:
+    if not consent:
         errors["consent"] = "Отметьте согласие на обработку данных — без него заявку отправить нельзя."
 
     return (
