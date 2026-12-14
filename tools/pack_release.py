@@ -40,6 +40,9 @@ DEPLOY_FILES = [
     "DEPLOY.md",
 ]
 
+# Скрипты, которые нужны на сервере.
+DEPLOY_SCRIPTS = ["tools/server_check.py"]
+
 # Только для сдачи.
 SRC_FILES = [
     "README.md",
@@ -95,6 +98,9 @@ def build(kind: str, extra_files: list[str], sha: str) -> Path:
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
         for name in extra_files:
             add_file(zf, name, added)
+        if kind == "deploy":
+            for name in DEPLOY_SCRIPTS:
+                add_file(zf, name, added)
         for name in SHARED_FILES:
             add_file(zf, name, added)
         for name in SHARED_DIRS:
