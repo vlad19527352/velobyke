@@ -3,6 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    // nginx на хостинге отдаёт admin.html напрямую, минуя Passenger,
+    // поэтому перенаправление на HTTPS делается здесь, в браузере.
+    // Условие защищает от цикла: при https адрес уже правильный.
+    if (location.protocol === "http:") {
+      location.replace("https://" + location.host + location.pathname + location.search + location.hash);
+    }
+  </script>
   <meta name="theme-color" content="#F2F2E9">
   <meta name="robots" content="noindex, nofollow">
   <title>Заявки — Велобайк</title>
