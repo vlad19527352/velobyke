@@ -849,6 +849,22 @@ section[id],
   color: var(--ink-soft);
 }
 
+/* Ссылка «Смотреть мои заявки» под результатом отправки. */
+.result-link {
+  display: inline-block;
+  margin-top: 14px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.result-link:hover,
+.result-link:focus-visible {
+  color: var(--magenta);
+}
+
 .result-note {
   margin-top: 10px;
   font-size: 0.8rem;

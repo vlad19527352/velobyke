@@ -379,6 +379,10 @@
     var request = data.request || {};
     var classification = data.classification || {};
 
+    // Код доступа к заявке: по нему «Мои заявки» покажет её в этом
+    // браузере. Храним в localStorage, на сервер больше не отправляем.
+    rememberToken(data.access_token);
+
     result.className = 'form-result';
     result.innerHTML = '';
 
@@ -392,8 +396,36 @@
 
     result.appendChild(classificationBlock(classification));
 
+    // Ссылка в кабинет: там эта заявка уже видна.
+    var link = document.createElement('a');
+    link.className = 'result-link';
+    link.href = "https://xn--80aeamwjrexmd4d.xn--p1ai/my";
+    link.textContent = 'Смотреть мои заявки';
+    result.appendChild(link);
+
     result.hidden = false;
     result.focus();
+  }
+
+  /* Коды заявок этого браузера. Отдельный ключ — чтобы кабинет
+     мог показать заявки, даже если человек не входил по почте. */
+  function rememberToken(token) {
+    if (typeof token !== 'string' || token.length < 20) { return; }
+
+    var key = 'velobike.tokens';
+    var list = [];
+    try {
+      var raw = localStorage.getItem(key);
+      var parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) { list = parsed; }
+    } catch (e) {
+      list = [];
+    }
+
+    if (list.indexOf(token) === -1) {
+      list.push(token);
+      try { localStorage.setItem(key, JSON.stringify(list)); } catch (e) { /* приватный режим */ }
+    }
   }
 
   function classificationBlock(classification) {
