@@ -41,7 +41,7 @@ DEPLOY_FILES = [
 ]
 
 # Скрипты, которые нужны на сервере.
-DEPLOY_SCRIPTS = ["tools/server_check.py"]
+DEPLOY_SCRIPTS = ["tools/server_check.py", "tools/bootstrap.sh"]
 
 # Только для сдачи.
 SRC_FILES = [
