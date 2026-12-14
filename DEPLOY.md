@@ -104,7 +104,7 @@ Passenger может отдать чужой `index.html`.
 в Windows уже есть):
 
 ```powershell
-scp "C:\Users\v7910\курс2026VC\finish26\dist\velobike-deploy-0711db6.zip" u3761840@server25.hosting.reg.ru:~/www/xn--80aeamwjrexmd4d.xn--p1ai/
+scp "C:\Users\v7910\курс2026VC\finish26\dist\velobike-deploy.zip" u3761840@server25.hosting.reg.ru:~/www/xn--80aeamwjrexmd4d.xn--p1ai/
 ```
 
 Альтернатива — SFTP (WinSCP, FileZilla) или «Менеджер файлов» в панели.
@@ -115,8 +115,8 @@ scp "C:\Users\v7910\курс2026VC\finish26\dist\velobike-deploy-0711db6.zip" u3
 cd ~/www/xn--80aeamwjrexmd4d.xn--p1ai
 rm -f index.html
 rm -rf cgi-bin
-unzip -o velobike-deploy-0711db6.zip
-rm -f velobike-deploy-0711db6.zip
+unzip -o velobike-deploy.zip
+rm -f velobike-deploy.zip
 ls
 ```
 

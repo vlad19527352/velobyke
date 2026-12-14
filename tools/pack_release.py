@@ -105,8 +105,14 @@ def build(kind: str, extra_files: list[str], sha: str) -> Path:
             add_file(zf, name, added)
         for name in SHARED_DIRS:
             add_dir(zf, name, added)
+
+    # Копия с постоянным именем: её удобно указывать в инструкциях,
+    # потому что SHA меняется с каждым коммитом.
+    stable = DIST / f"velobike-{kind}.zip"
+    stable.write_bytes(out.read_bytes())
+
     size = out.stat().st_size / 1024
-    print(f"{out.name}: {len(added)} файлов, {size:.0f} КБ")
+    print(f"{out.name}: {len(added)} файлов, {size:.0f} КБ  (копия: {stable.name})")
     return out
 
 
