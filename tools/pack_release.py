@@ -48,6 +48,7 @@ SRC_FILES = [
     "README.md",
     "REPORT.md",
     "DEPLOY.md",
+    "ЖУРНАЛ.md",
     "requirements.txt",
     "requirements-dev.txt",
     "run.bat",
