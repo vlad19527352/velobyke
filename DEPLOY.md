@@ -51,23 +51,26 @@ ChatGPT-User и подобных. Наш сервис обращается к м
 
 ## Шаг 2. Создать виртуальное окружение (SSH)
 
-Подключитесь по SSH и выполните:
+Подключитесь по SSH. Проверено на сервере 14.12.2026:
+
+| Что | Значение |
+|---|---|
+| Домашний каталог | `/var/www/u3761840/data` |
+| Интерпретатор | `/opt/python/python-3.14/bin/python` |
 
 ```bash
 cd ~
-ls -la /opt/python/*/bin/python          # какие версии доступны
-/opt/python/python-3.14.0/bin/python -m venv velobikeenv
-source velobikeenv/bin/activate
+/opt/python/python-3.14/bin/python -V
+/opt/python/python-3.14/bin/python -m venv velobikeenv
+source ~/velobikeenv/bin/activate
+python -V
+which python
 pip install --upgrade pip
 ```
 
-Версия в панели — **python-3.14**, значит в пути будет каталог вида
-`python-3.14.0` или `python-3.14.2`. Первая команда показывает точное имя:
-подставьте его.
-
-Домашний каталог `~` на Reg.ru — это `/var/www/u3761840/data`, поэтому
-venv окажется в `/var/www/u3761840/data/velobikeenv`. `passenger_wsgi.py`
-ищет окружение именно там, так что путь вручную вписывать не нужно.
+`which python` должен показать
+`/var/www/u3761840/data/velobikeenv/bin/python`. `passenger_wsgi.py`
+ищет окружение именно там, поэтому путь вручную вписывать не нужно.
 
 ---
 
@@ -76,23 +79,45 @@ venv окажется в `/var/www/u3761840/data/velobikeenv`. `passenger_wsgi.p
 Корень сайта: `/var/www/u3761840/data/www/xn--80aeamwjrexmd4d.xn--p1ai/`
 (в панели он показан как `/www/xn--80aeamwjrexmd4d…`).
 
-Каталог домена уточните:
+В `~/www` два имени, и это не дубликаты:
 
-```bash
-ls ~/www
-cd ~/www/xn--80aeamwjrexmd4d.xn--p1ai
-pwd
+```
+drwxr-xr-x  xn--80aeamwjrexmd4d.xn--p1ai      ← настоящий каталог сайта
+lrwxrwxrwx  ушаковсветло.рф -> xn--80aeamwjrexmd4d.xn--p1ai
 ```
 
-**Важно:** перед первой загрузкой удалите из каталога сайта всё, что там есть
-(заглушки хостинга). Иначе Passenger может отдать чужой `index.html`.
+`ушаковсветло.рф` — симлинк, принадлежит `root`. **Не удаляйте его**:
+он связывает кириллическое имя домена с рабочим каталогом. Работаем
+в `xn--80aeamwjrexmd4d.xn--p1ai`.
 
-Загрузите содержимое архива `velobike-deploy-<sha>.zip` в корень сайта.
-Удобнее всего через SFTP (FileZilla, WinSCP) или распаковав архив на сервере:
+Сейчас внутри только заглушка хостинга:
+
+```
+cgi-bin/          каталог CGI
+index.html        768 КБ — страница-заглушка Reg.ru
+```
+
+**Важно:** перед первой загрузкой удалите заглушку хостинга, иначе
+Passenger может отдать чужой `index.html`.
+
+Самый короткий путь — `scp` из PowerShell на вашем компьютере (OpenSSH
+в Windows уже есть):
+
+```powershell
+scp "C:\Users\v7910\курс2026VC\finish26\dist\velobike-deploy-0711db6.zip" u3761840@server25.hosting.reg.ru:~/www/xn--80aeamwjrexmd4d.xn--p1ai/
+```
+
+Альтернатива — SFTP (WinSCP, FileZilla) или «Менеджер файлов» в панели.
+
+Затем на сервере:
 
 ```bash
 cd ~/www/xn--80aeamwjrexmd4d.xn--p1ai
-unzip -o ~/velobike-deploy.zip
+rm -f index.html
+rm -rf cgi-bin
+unzip -o velobike-deploy-0711db6.zip
+rm -f velobike-deploy-0711db6.zip
+ls
 ```
 
 Должно получиться так:
