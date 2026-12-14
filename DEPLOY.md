@@ -363,6 +363,25 @@ touch .restart-app
 | `client_loop: send disconnect` | обрыв SSH, см. ниже |
 | `Connection closed by ... port 22` | не принят пароль SSH, см. ниже |
 
+### WAF Reg.ru и адрес `/admin`
+
+nginx на стороне хостинга защищает от сканеров: запрос на URL со словом
+`admin` получает страницу-заглушку с `meta refresh` на `/admin?attempt=1`,
+затем `attempt=2` и так далее. В заголовках ответа видно куку `RCPC`.
+
+Это не ошибка приложения. В браузере первый заход даёт мгновенную
+перезагрузку, после которой админка открывается нормально.
+
+Для `curl` нужен прогрев — два запроса с сохранением кук:
+
+```bash
+curl -s -c /tmp/c.txt -b /tmp/c.txt https://xn--80aeamwjrexmd4d.xn--p1ai/admin > /dev/null
+curl -s -c /tmp/c.txt -b /tmp/c.txt https://xn--80aeamwjrexmd4d.xn--p1ai/admin | head -3
+```
+
+API под фильтр не попадает: `/api/status`, `/api/login`, `/api/requests`
+отвечают сразу.
+
 ### SSH не пускает: Connection closed by ... port 22
 
 Сервер принял соединение, запросил пароль и закрыл его сразу после ввода.
