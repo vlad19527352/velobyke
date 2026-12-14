@@ -320,6 +320,43 @@ touch .restart-app
 | `unable to open database file` | нет прав на `data/` |
 | Изменения не видны | не создан `.restart-app` |
 | 502/503 | Passenger не смог стартовать приложение: смотрите лог сайта |
+| `client_loop: send disconnect` | обрыв SSH, см. ниже |
+
+### Обрыв SSH
+
+Если соединение падает с `Connection reset` или `send disconnect`,
+приглашение возвращается к `PS C:\Users\...` — вы снова на своём компьютере,
+и команды Linux выполняются уже локально.
+
+Что делать:
+
+1. Переподключиться и включить keepalive:
+
+```powershell
+ssh -o ServerAliveInterval=30 u3761840@server25.hosting.reg.ru
+```
+
+2. Внутри сессии запустить `screen`, чтобы работа пережила обрыв:
+
+```bash
+which screen tmux
+screen -S velo
+```
+
+Отсоединиться от screen — `Ctrl+A`, затем `D`. Вернуться — `screen -r velo`.
+
+3. Длинные шаги выполнять одной строкой через `&&`, чтобы успеть
+   до обрыва.
+
+Проверка, что вы на сервере, а не в Windows:
+
+```bash
+uname -a
+```
+
+Если ответ содержит `Linux` — вы на сервере. Если ошибка PowerShell —
+значит команда ушла локально.
+
 
 Логи на Reg.ru обычно лежат в `~/logs/<домен>-error.log` или доступны
 в панели в разделе «Логи».
