@@ -120,6 +120,15 @@ rm -f velobike-deploy.zip
 ls
 ```
 
+Если `unzip` не установлен (`unzip: command not found`), распакуйте
+встроенным модулем Python:
+
+```bash
+/opt/python/python-3.14/bin/python -m zipfile -e velobike-deploy.zip .
+rm -f velobike-deploy.zip
+ls -a
+```
+
 Должно получиться так:
 
 ```
