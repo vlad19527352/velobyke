@@ -55,6 +55,11 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _env_bool(name: str, default: bool = False) -> bool:
+    raw = _env(name, "1" if default else "0").lower()
+    return raw in {"1", "true", "yes", "on"}
+
+
 @dataclass(frozen=True)
 class Settings:
     """Все настройки сервиса в одном месте."""
@@ -62,6 +67,7 @@ class Settings:
     admin_password: str
     session_secret: str
     session_hours: int
+    cookie_secure: bool
 
     llm_base_url: str
     llm_model: str
@@ -102,6 +108,7 @@ def load_settings() -> Settings:
         admin_password=_env("ADMIN_PASSWORD"),
         session_secret=_env("SESSION_SECRET"),
         session_hours=_env_int("SESSION_HOURS", 12),
+        cookie_secure=_env_bool("COOKIE_SECURE", False),
         llm_base_url=_env("LLM_BASE_URL", "http://127.0.0.1:11434/v1"),
         llm_model=_env("LLM_MODEL", "yandexgpt5-lite:latest"),
         llm_api_key=_env("LLM_API_KEY"),

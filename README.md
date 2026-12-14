@@ -165,13 +165,14 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8001
 ## Тесты
 
 ```bash
+pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
 ```
 
 Тесты не требуют `.env`, ключей и сети: работают в демо-режиме
 и пишут во временную базу, поэтому `data/app.db` не затрагивается.
 Проверяются поля формы, вход в раздел заявок, разбор ответа модели
-и HTTP-сценарии от отправки заявки до лимита попыток.
+и HTTP-сценарии от отправки заявки до лимита попыток. Всего 85 проверок.
 
 ---
 
@@ -205,8 +206,27 @@ styles.css      стили страницы
 admin.html      список заявок
 admin.js        вход, загрузка, повтор классификации
 admin.css       стили раздела
+passenger_wsgi.py  точка входа для хостинга Reg.ru (WSGI → ASGI)
+tools/pack_release.py  сборка архивов для сдачи и загрузки
 data/app.db     база заявок (создаётся сама, в git не попадает)
 ```
+
+---
+
+## Публикация
+
+Инструкция для виртуального хостинга Reg.ru: [DEPLOY.md](DEPLOY.md).
+Коротко: Python 3.14 в панели, venv, `pip install -r requirements.txt`,
+файлы в корень сайта, `.env` на сервере, `touch .restart-app`.
+
+Архивы собираются одной командой:
+
+```bash
+python tools/pack_release.py
+```
+
+- `dist/velobike-deploy-<sha>.zip` — только нужное на сервере;
+- `dist/velobike-src-<sha>.zip` — безопасные исходники для проверки.
 
 ---
 

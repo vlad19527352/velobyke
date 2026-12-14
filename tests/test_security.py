@@ -90,6 +90,44 @@ class TokenTests(unittest.TestCase):
         """Имя куки не меняется случайно: на нём держится вход."""
         self.assertEqual(COOKIE_NAME, "velo_session")
 
+    def test_cookie_secure_flag_is_boolean(self):
+        """Признак Secure — строгий bool, а не строка.
+
+        На хостинге с HTTPS флаг включается через COOKIE_SECURE=1,
+        поэтому разбор должен давать именно bool.
+        """
+        self.assertIsInstance(settings.cookie_secure, bool)
+
+    def test_cookie_secure_parsing(self):
+        """Разбор COOKIE_SECURE понимает привычные значения."""
+        from app.config import _env_bool
+
+        import os
+
+        saved = os.environ.get("COOKIE_SECURE")
+        try:
+            for raw, expected in [
+                ("1", True),
+                ("true", True),
+                ("yes", True),
+                ("on", True),
+                ("0", False),
+                ("false", False),
+                ("no", False),
+                ("", False),
+            ]:
+                os.environ["COOKIE_SECURE"] = raw
+                self.assertEqual(
+                    _env_bool("COOKIE_SECURE", False),
+                    expected,
+                    f"значение {raw!r} разобрано неверно",
+                )
+        finally:
+            if saved is None:
+                os.environ.pop("COOKIE_SECURE", None)
+            else:
+                os.environ["COOKIE_SECURE"] = saved
+
 
 if __name__ == "__main__":
     unittest.main()

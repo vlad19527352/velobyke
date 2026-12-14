@@ -1,0 +1,5 @@
+# Зависимости для локального запуска и проверки.
+# uvicorn — локальный сервер, httpx — нужен TestClient из тестов.
+-r requirements.txt
+uvicorn[standard]==0.56.0
+httpx==0.29.0

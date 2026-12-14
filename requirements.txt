@@ -1,2 +1,6 @@
-fastapi>=0.110
-uvicorn[standard]>=0.27
+# Зависимости для запуска на хостинге (Passenger WSGI).
+# Код рассчитан на Python 3.10+ (используется синтаксис X | None
+# вместе с from __future__ import annotations). Локально проверено
+# на Python 3.15.2; на 3.14 не проверялось — см. DEPLOY.md.
+fastapi==0.165.2
+a2wsgi==1.10.11

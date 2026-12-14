@@ -283,6 +283,7 @@ async def login(request: Request) -> Response:
         max_age=settings.session_hours * 3600,
         httponly=True,
         samesite="lax",
+        secure=settings.cookie_secure,
     )
     return response
 
@@ -290,7 +291,12 @@ async def login(request: Request) -> Response:
 @app.post("/api/logout")
 def logout() -> Response:
     response = JSONResponse(content={"ok": True})
-    response.delete_cookie(COOKIE_NAME)
+    response.delete_cookie(
+        COOKIE_NAME,
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+    )
     return response
 
 
