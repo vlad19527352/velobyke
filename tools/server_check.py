@@ -127,6 +127,13 @@ def check_env() -> None:
         line(WARN, "COOKIE_SECURE=0 — на HTTPS включите 1")
         problems.append("после выпуска сертификата поставьте COOKIE_SECURE=1")
 
+    force = values.get("FORCE_HTTPS", "0").lower()
+    if force in {"1", "true", "yes", "on"}:
+        line(OK, "FORCE_HTTPS=1 — HTTP перенаправляется на HTTPS")
+    else:
+        line(WARN, "FORCE_HTTPS=0 — HTTP отдаётся без перенаправления")
+        problems.append("включите FORCE_HTTPS=1, чтобы HTTP уходил на HTTPS")
+
 
 def check_data() -> None:
     path = Path("data")

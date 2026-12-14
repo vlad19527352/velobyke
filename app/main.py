@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import db
@@ -36,6 +36,22 @@ app = FastAPI(title="Велобайк — заявки", docs_url="/api/docs", o
 @app.on_event("startup")
 def on_startup() -> None:
     db.init_db()
+
+
+@app.middleware("http")
+async def redirect_to_https(request: Request, call_next):
+    """Перенаправляет HTTP на HTTPS, если включён FORCE_HTTPS.
+
+    Схему берём из заголовка X-Forwarded-Proto: за nginx и Passenger
+    приложение видит только внутренний HTTP. Если заголовка нет, ничего
+    не делаем — иначе на своей же переадресации получился бы цикл.
+    """
+    if settings.force_https:
+        proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0]
+        if proto.strip().lower() == "http":
+            secure_url = str(request.url.replace(scheme="https"))
+            return RedirectResponse(secure_url, status_code=301)
+    return await call_next(request)
 
 
 # ---------------------------------------------------------------------------
@@ -246,7 +262,7 @@ def retry_classification(request_id: int) -> dict:
 
 
 @app.get("/api/status")
-def status() -> dict:
+def status(request: Request) -> dict:
     used = db.attempts_today()
     return {
         "mode": settings.llm_mode,
@@ -256,6 +272,12 @@ def status() -> dict:
         "attempts_today": used,
         "attempts_left": max(settings.daily_limit - used, 0),
         "admin_ready": settings.admin_ready,
+        # Схема, которую видит приложение. За nginx это значение берётся
+        # из X-Forwarded-Proto — по нему работает перенаправление на HTTPS.
+        "scheme": (request.headers.get("x-forwarded-proto") or request.url.scheme)
+        .split(",")[0]
+        .strip()
+        .lower(),
     }
 
 

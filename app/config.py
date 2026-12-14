@@ -68,6 +68,7 @@ class Settings:
     session_secret: str
     session_hours: int
     cookie_secure: bool
+    force_https: bool
 
     llm_base_url: str
     llm_model: str
@@ -109,6 +110,7 @@ def load_settings() -> Settings:
         session_secret=_env("SESSION_SECRET"),
         session_hours=_env_int("SESSION_HOURS", 12),
         cookie_secure=_env_bool("COOKIE_SECURE", False),
+        force_https=_env_bool("FORCE_HTTPS", False),
         llm_base_url=_env("LLM_BASE_URL", "http://127.0.0.1:11434/v1"),
         llm_model=_env("LLM_MODEL", "yandexgpt5-lite:latest"),
         llm_api_key=_env("LLM_API_KEY"),
