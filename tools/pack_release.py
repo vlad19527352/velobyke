@@ -13,6 +13,7 @@
 """
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -117,10 +118,48 @@ def build(kind: str, extra_files: list[str], sha: str) -> Path:
     return out
 
 
+def build_pages() -> Path:
+    """Собирает статику для GitHub Pages в dist/github-pages/.
+
+    GitHub Pages не умеет запускать Python, поэтому это витрина:
+    страница, стили, скрипты и фото. Форма заявки на такой копии
+    покажет сообщение, что сохранение недоступно, — серверной части нет.
+
+    Отличие от основного сайта: ссылки «Личный кабинет» и «Заявки»
+    ведут на рабочий домен, иначе на Pages они дали бы 404.
+    """
+    out_dir = DIST / "github-pages"
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+    out_dir.mkdir(parents=True)
+
+    live_admin = "https://xn--80aeamwjrexmd4d.xn--p1ai/admin"
+
+    for name in ["styles.css", "script.js"]:
+        shutil.copy2(ROOT / name, out_dir / name)
+
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    html = html.replace('href="/admin"', f'href="{live_admin}"')
+    (out_dir / "index.html").write_text(html, encoding="utf-8")
+
+    photos = ROOT / "photos"
+    if photos.is_dir():
+        shutil.copytree(photos, out_dir / "photos")
+
+    # .nojekyll отключает обработку Jekyll: он выбрасывает файлы,
+    # начинающиеся с подчёркивания, и замедляет публикацию.
+    (out_dir / ".nojekyll").write_text("", encoding="utf-8")
+
+    total = sum(p.stat().st_size for p in out_dir.rglob("*") if p.is_file())
+    print(f"github-pages/: {total / 1024 / 1024:.1f} МБ  (витрина без сервера)")
+    return out_dir
+
+
 def main() -> int:
     sha = git_sha()
     build("deploy", DEPLOY_FILES, sha)
     build("src", SRC_FILES, sha)
+    build_pages()
     print(f"\nАрхивы в {DIST}")
     return 0
 

@@ -226,7 +226,40 @@ python tools/pack_release.py
 ```
 
 - `dist/velobike-deploy-<sha>.zip` — только нужное на сервере;
-- `dist/velobike-src-<sha>.zip` — безопасные исходники для проверки.
+- `dist/velobike-src-<sha>.zip` — безопасные исходники для проверки;
+- `dist/github-pages/` — статика для витрины на GitHub Pages.
+
+### Витрина на GitHub Pages
+
+GitHub Pages не запускает Python, поэтому там работает только витрина:
+страница, стили, фото. Форма заявки на такой копии покажет сообщение,
+что сохранение недоступно, — серверной части нет. Рабочий сайт с
+заявками и админкой живёт на домене `ушаковсветло.рф`.
+
+Сборка папки:
+
+```bash
+python tools/pack_release.py
+```
+
+Публикация — вручную, из папки `dist/github-pages`:
+
+```bash
+cd dist/github-pages
+git init
+git add .
+git commit -m "Витрина «Велобайк»"
+git branch -M gh-pages
+git remote add origin https://github.com/<логин>/<репозиторий>.git
+git push -u origin gh-pages --force
+```
+
+Затем в настройках репозитория: **Settings → Pages → Source** —
+ветка `gh-pages`, каталог `/ (root)`. Через минуту страница откроется
+по адресу `https://<логин>.github.io/<репозиторий>/`.
+
+Ссылки «Личный кабинет» и «Заявки» в этой копии ведут на рабочий
+домен — на Pages админки нет, и без замены они давали бы 404.
 
 ---
 
