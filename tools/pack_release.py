@@ -127,11 +127,21 @@ def build_pages() -> Path:
 
     Отличие от основного сайта: ссылки «Личный кабинет» и «Заявки»
     ведут на рабочий домен, иначе на Pages они дали бы 404.
+
+    Каталог .git внутри dist/github-pages не трогаем: там remote и
+    история публикации. Иначе каждый запуск ломал бы git-связь.
     """
     out_dir = DIST / "github-pages"
-    if out_dir.exists():
-        shutil.rmtree(out_dir)
-    out_dir.mkdir(parents=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Чистим только то, что собираем сами. .git остаётся на месте.
+    for entry in out_dir.iterdir():
+        if entry.name == ".git":
+            continue
+        if entry.is_dir():
+            shutil.rmtree(entry)
+        else:
+            entry.unlink()
 
     live_admin = "https://xn--80aeamwjrexmd4d.xn--p1ai/admin"
 
@@ -145,6 +155,15 @@ def build_pages() -> Path:
     photos = ROOT / "photos"
     if photos.is_dir():
         shutil.copytree(photos, out_dir / "photos")
+
+    # README с картинками — это главная страница репозитория на GitHub.
+    readme = ROOT / "README-github.md"
+    if readme.is_file():
+        shutil.copy2(readme, out_dir / "README.md")
+
+    assets = ROOT / "assets"
+    if assets.is_dir():
+        shutil.copytree(assets, out_dir / "assets")
 
     # .nojekyll отключает обработку Jekyll: он выбрасывает файлы,
     # начинающиеся с подчёркивания, и замедляет публикацию.
