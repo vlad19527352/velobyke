@@ -1,6 +1,29 @@
 # Приёмка проекта
 
-Проверенная версия или коммит — `08b16d4` (HEAD -> main) + незакоммиченные изменения рабочего дерева (14 изменённых файлов и новые файлы, включая `app/mail.py`, `my.html`, `my.js`, `tests/test_client_cabinet.py`).
+Проверенная версия или коммит — `02d1092` ветки `main` ([коммит на GitHub](https://github.com/vlad19527352/velobyke/commit/02d1092ef2c58724381f1ac98c3e4106ac20a51a)). Приёмка выполнялась на рабочем дереве, которое затем зафиксировано этим коммитом: `08b16d4` + изменения (в том числе `app/mail.py`, `my.html`, `my.js`, `tests/test_client_cabinet.py`). После приёмки код не менялся.
+
+Серверная часть хранится в ветке `main` репозитория [vlad19527352/velobyke](https://github.com/vlad19527352/velobyke): каталоги `app/` (маршруты, БД, классификация, почта, безопасность) и `tests/`, страницы `index.html`, `admin.html`, `my.html`, скрипты `script.js`, `admin.js`, `my.js`, а также `requirements.txt`, `passenger_wsgi.py` и `tools/`. Ветка `gh-pages` — только статическая витрина для GitHub Pages, серверного кода в ней нет.
+
+Как получить и повторить сценарий из отчёта:
+
+```bash
+git clone https://github.com/vlad19527352/velobyke.git
+cd velobyke
+git checkout 02d1092
+pip install -r requirements.txt
+python -m unittest discover -s tests -v
+```
+
+Для ручного сценария запустить сервер в демо-режиме с временными `DB_PATH` и `MAIL_DIR` и учебными значениями `ADMIN_PASSWORD`/`SESSION_SECRET` (переменные окружения, без `.env`):
+
+```bash
+LLM_MODE=demo DEMO_SCENARIO=ok DAILY_LIMIT=5 \
+DB_PATH=<временный путь>/app.db MAIL_DIR=<временный путь>/mail \
+ADMIN_PASSWORD=<учебный пароль> SESSION_SECRET=<учебная строка> \
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Доступ к репозиторию — публичный, дополнительных прав не требуется. Если нужен доступ к рабочему развёртыванию (домен `ушаковсветло.рф`), это отдельный вопрос к владельцу проекта: в отчёте проверялся только локальный запуск.
 
 Среда, дата и демонстрационные данные — Windows (win32), Python 3.15.2, pip 26.2.2, FastAPI/uvicorn из `requirements.txt`; дата проверки 16.12.2026. Запуск `python -m uvicorn app.main:app` на 127.0.0.1 (порты 8123–8125), временные БД и каталоги писем вне репозитория, `.env` не использовался (настройки задавались переменными окружения, значения не приводятся). Данные вымышленные: Иван, `+79991234567`, `client@example.com`. Автотесты: `python -m unittest discover -s tests -v` → `Ran 162 tests in 6.872s`, `OK`.
 
