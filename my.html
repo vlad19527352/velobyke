@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    // nginx на хостинге отдаёт my.html напрямую, минуя Passenger,
+    // поэтому перенаправление на HTTPS делается здесь, в браузере.
+    // Условие защищает от цикла: при https адрес уже правильный.
+    if (location.protocol === "http:") {
+      location.replace("https://" + location.host + location.pathname + location.search + location.hash);
+    }
+  </script>
+  <meta name="theme-color" content="#F2F2E9">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Мои заявки — Велобайк</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body class="admin-body">
+
+<!-- ==========================================================================
+     ШАПКА: название, кто вошёл, выход.
+     ========================================================================== -->
+<header class="admin-header">
+  <div class="admin-header-inner">
+    <a class="logo" href="/" aria-label="Велобайк — на главную">
+      <span class="logo-mark" aria-hidden="true"></span>
+      <span class="logo-text">Велобайк</span>
+    </a>
+
+    <span class="admin-title">Мои заявки</span>
+
+    <div class="admin-tools">
+      <p class="admin-limit" id="who" hidden></p>
+      <button class="btn btn-ghost btn-sm" type="button" id="logout-btn" hidden>Выйти</button>
+    </div>
+  </div>
+</header>
+
+<main class="admin-main">
+
+  <!-- ========================================================================
+       ВХОД: почта, затем код из письма. Регистрация и вход — одно и то же:
+       новый адрес заводится автоматически при подтверждении кода.
+       ======================================================================== -->
+  <section class="admin-login" id="login-panel" hidden>
+    <h1 class="admin-login-title">Вход в личный кабинет</h1>
+    <p class="admin-login-lead">
+      Введите почту — пришлём код. Пароль не нужен: код действует
+      <span id="ttl">10</span> минут. Если вы здесь впервые, кабинет
+      создастся сам.
+    </p>
+
+    <!-- Шаг 1: адрес -->
+    <form id="email-form" class="admin-login-form" novalidate>
+      <div class="field">
+        <label for="email">Почта</label>
+        <input id="email" name="email" type="email" autocomplete="email"
+               placeholder="name@mail.ru" aria-describedby="email-error">
+        <p class="field-error" id="email-error" hidden></p>
+      </div>
+      <button class="btn btn-primary btn-block" type="submit" id="email-btn">Получить код</button>
+    </form>
+
+    <!-- Шаг 2: код из письма -->
+    <form id="code-form" class="admin-login-form" novalidate hidden>
+      <p class="admin-login-lead" id="code-hint"></p>
+      <div class="field">
+        <label for="code">Код из письма</label>
+        <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]*"
+               maxlength="6" autocomplete="one-time-code" placeholder="123456"
+               aria-describedby="code-error">
+        <p class="field-error" id="code-error" hidden></p>
+      </div>
+      <button class="btn btn-primary btn-block" type="submit" id="code-btn">Войти</button>
+      <button class="btn btn-ghost btn-block" type="button" id="back-btn">Другая почта</button>
+    </form>
+  </section>
+
+  <!-- ========================================================================
+       СПИСОК СВОИХ ЗАЯВОК. Чужие сюда не попадают.
+       ======================================================================== -->
+  <section class="admin-list" id="list-panel" hidden>
+    <div class="admin-list-head">
+      <h1 class="admin-list-title">Мои заявки</h1>
+      <button class="btn btn-ghost btn-sm" type="button" id="refresh-btn">Обновить</button>
+    </div>
+
+    <p class="admin-empty" id="empty-note" hidden>
+      Заявок пока нет. <a href="/#calc">Оставьте первую</a> — она появится здесь.
+    </p>
+
+    <p class="admin-empty" id="guest-note" hidden>
+      Вы не вошли в кабинет. Ниже — заявки, отправленные из этого браузера.
+      Чтобы видеть их с любого устройства, <a href="#login" id="login-link">войдите по почте</a>.
+    </p>
+
+    <ol class="request-list" id="request-list"></ol>
+  </section>
+
+</main>
+
+<script src="/my.js"></script>
+</body>
+</html>

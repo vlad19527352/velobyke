@@ -12,11 +12,40 @@ import base64
 import hashlib
 import hmac
 import json
+import secrets
 import time
 
 from .config import Settings
 
 COOKIE_NAME = "velo_session"
+
+# Отдельная кука для клиента: оператор и клиент — разные роли,
+# и выход из одной не должен выкидывать из другой.
+CLIENT_COOKIE = "velo_client"
+
+CODE_LENGTH = 6
+
+
+def make_login_code() -> str:
+    """Шесть цифр из криптостойкого источника."""
+    return f"{secrets.randbelow(10 ** CODE_LENGTH):0{CODE_LENGTH}d}"
+
+
+def code_salt() -> bytes:
+    return secrets.token_bytes(16)
+
+
+def hash_code(code: str, salt: bytes) -> str:
+    return hashlib.sha256(salt + code.encode("utf-8")).hexdigest()
+
+
+def new_session_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def hash_session_token(token: str) -> str:
+    """В базе лежит хеш: утечка базы не даёт готовых кук."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def _sign(payload: bytes, secret: str) -> str:

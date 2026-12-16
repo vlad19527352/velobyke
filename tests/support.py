@@ -26,6 +26,8 @@ os.environ["LLM_MODE"] = "demo"
 os.environ["DEMO_SCENARIO"] = "ok"
 os.environ["DAILY_LIMIT"] = "5"
 os.environ["DB_PATH"] = str(TEMP_DIR / "app.db")
+# Письма с кодами — во временную папку, а не в рабочий data/mail.
+os.environ["MAIL_DIR"] = str(TEMP_DIR / "mail")
 
 from app import db  # noqa: E402  (импорт после настройки окружения)
 from app.config import settings  # noqa: E402

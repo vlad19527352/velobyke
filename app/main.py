@@ -11,7 +11,9 @@
 """
 from __future__ import annotations
 
+import hmac
 import re
+import time
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -21,14 +23,32 @@ from fastapi.staticfiles import StaticFiles
 from . import db
 from .config import BASE_DIR, settings
 from .llm import ClassifyResult, classify
-from .security import COOKIE_NAME, check_password, is_valid_token, make_token
+from .mail import send_code
+from .security import (
+    CLIENT_COOKIE,
+    COOKIE_NAME,
+    check_password,
+    code_salt,
+    hash_code,
+    hash_session_token,
+    is_valid_token,
+    make_login_code,
+    make_token,
+    new_session_token,
+)
 
 SUBJECT_LIMIT = 80
 BODY_LIMIT = 2000
 NAME_LIMIT = 80
 
+# Сколько кодов доступа принимаем за раз и насколько длинным может быть код.
+MY_TOKENS_LIMIT = 50
+
+EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,20}$")
+
 MESSAGE_UNAVAILABLE = "Заявка сохранена, классификация пока недоступна"
 MESSAGE_LIMIT = "Заявка сохранена, лимит обращений к модели на сегодня исчерпан"
+MESSAGE_CODE_SENT = "Если адрес принят, письмо с кодом отправлено"
 
 app = FastAPI(title="Велобайк — заявки", docs_url="/api/docs", openapi_url="/api/openapi.json")
 
@@ -197,6 +217,29 @@ def require_admin(request: Request) -> None:
         raise HTTPException(status_code=401, detail="Нужен вход в раздел заявок")
 
 
+def current_client(request: Request) -> dict | None:
+    """Клиент по куке. None — гость, это нормальное состояние."""
+    token = request.cookies.get(CLIENT_COOKIE)
+    if not token:
+        return None
+    return db.client_by_session(hash_session_token(token))
+
+
+def clean_tokens(raw: object) -> list[str]:
+    """Отбрасывает мусор до запроса в базу.
+
+    Код доступа — 43 символа base64url. Всё, что явно не похоже
+    на код, не должно доходить до SQL.
+    """
+    if not isinstance(raw, list):
+        return []
+    return [
+        item
+        for item in raw[:MY_TOKENS_LIMIT]
+        if isinstance(item, str) and 20 <= len(item) <= 64
+    ]
+
+
 # ---------------------------------------------------------------------------
 # API
 # ---------------------------------------------------------------------------
@@ -223,6 +266,9 @@ async def create_request(request: Request) -> JSONResponse:
         body=clean["body"],
         name=clean["name"],
         contact=clean["contact"],
+        # Если клиент вошёл в кабинет, заявка сразу его. Гость получит
+        # код доступа и увидит заявку по нему в этом же браузере.
+        client_id=(current_client(request) or {}).get("id"),
     )
 
     # Заявка уже сохранена. Дальше — только классификация.
@@ -233,6 +279,9 @@ async def create_request(request: Request) -> JSONResponse:
         status_code=201,
         content={
             "request": public_request(fresh),
+            # Код доступа к этой заявке. Показываем один раз — при создании.
+            # Клиент сохраняет его в браузере и по нему открывает «Мои заявки».
+            "access_token": fresh.get("access_token"),
             "classification": classification,
         },
     )
@@ -246,6 +295,150 @@ def get_requests() -> dict:
         "attempts_today": db.attempts_today(),
         "mode": settings.llm_mode,
     }
+
+
+@app.post("/api/my/requests")
+async def my_requests(request: Request) -> dict:
+    """Заявки клиента: по сессии и по кодам из этого браузера.
+
+    Коды приходят в теле, а не в адресе: строка запроса попадает
+    в журналы nginx и в историю браузера, а код — ключ к заявке.
+
+    Чужие заявки сюда попасть не могут: сессия подписана сервером,
+    а код — случайные 32 байта.
+    """
+    try:
+        data = await request.json()
+    except Exception:
+        data = {}
+
+    tokens = data.get("tokens") if isinstance(data, dict) else None
+    clean = clean_tokens(tokens)
+
+    client = current_client(request)
+    rows = db.my_requests(client["id"] if client else None, clean)
+
+    return {
+        "items": [public_request(row) for row in rows],
+        "client": {"email": client["email"]} if client else None,
+    }
+
+
+@app.get("/api/client/me")
+def client_me(request: Request) -> dict:
+    client = current_client(request)
+    return {
+        "authorized": client is not None,
+        "email": client["email"] if client else None,
+        "mail_ready": settings.mail_ready,
+    }
+
+
+@app.post("/api/client/code")
+async def client_code(request: Request) -> dict:
+    """Первый шаг входа: письмо с кодом.
+
+    Регистрация и вход не различаются. Новый адрес просто заводится
+    в базе при подтверждении кода — отдельной формы регистрации нет.
+    """
+    try:
+        data = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Ожидался JSON")
+
+    email = data.get("email") if isinstance(data, dict) else None
+    if not isinstance(email, str) or not EMAIL_RE.fullmatch(email.strip()):
+        raise HTTPException(status_code=422, detail="Проверьте адрес почты")
+
+    email = email.strip().lower()
+
+    code = make_login_code()
+    salt = code_salt()
+    db.save_login_code(email, hash_code(code, salt), salt, settings.code_ttl_minutes * 60)
+    delivery = send_code(settings, email, code)
+
+    return {
+        "ok": True,
+        "message": MESSAGE_CODE_SENT,
+        "delivery": delivery,
+        "minutes": settings.code_ttl_minutes,
+    }
+
+
+@app.post("/api/client/verify")
+async def client_verify(request: Request) -> Response:
+    """Второй шаг: код из письма. Заводит клиента, если его ещё нет."""
+    try:
+        data = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Ожидался JSON")
+
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=400, detail="Ожидался объект JSON")
+
+    email = data.get("email")
+    code = data.get("code")
+
+    if not isinstance(email, str) or not EMAIL_RE.fullmatch(email.strip()):
+        raise HTTPException(status_code=422, detail="Проверьте адрес почты")
+
+    if not isinstance(code, str) or not re.fullmatch(r"\d{6}", code.strip()):
+        raise HTTPException(status_code=422, detail="Код — шесть цифр из письма")
+
+    email = email.strip().lower()
+    code = code.strip()
+
+    row = db.latest_code(email)
+    if row is None:
+        raise HTTPException(status_code=400, detail="Код не запрашивали или он уже использован")
+
+    now = int(time.time())
+    if row["expires"] < now:
+        raise HTTPException(status_code=400, detail="Срок действия кода истёк")
+
+    if row["attempts"] >= settings.code_attempts:
+        raise HTTPException(status_code=429, detail="Слишком много попыток, запросите новый код")
+
+    if not hmac.compare_digest(hash_code(code, row["code_salt"]), row["code_hash"]):
+        db.bump_code_attempts(row["id"])
+        raise HTTPException(status_code=400, detail="Неверный код")
+
+    db.use_code(row["id"])
+    client = db.create_client(email)
+
+    # Заявки, отправленные из этого браузера до входа, становятся
+    # частью кабинета — по сохранённым кодам, не по номеру.
+    db.attach_requests(client["id"], clean_tokens(data.get("tokens")))
+
+    token = new_session_token()
+    db.start_session(client["id"], hash_session_token(token), settings.session_hours * 3600)
+
+    response = JSONResponse(content={"ok": True, "email": client["email"]})
+    response.set_cookie(
+        CLIENT_COOKIE,
+        token,
+        max_age=settings.session_hours * 3600,
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+    )
+    return response
+
+
+@app.post("/api/client/logout")
+def client_logout(request: Request) -> Response:
+    token = request.cookies.get(CLIENT_COOKIE)
+    if token:
+        db.drop_session(hash_session_token(token))
+
+    response = JSONResponse(content={"ok": True})
+    response.delete_cookie(
+        CLIENT_COOKIE,
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+    )
+    return response
 
 
 @app.post("/api/requests/{request_id}/classify", dependencies=[Depends(require_admin)])
@@ -344,6 +537,11 @@ def admin_page() -> FileResponse:
     return FileResponse(BASE_DIR / "admin.html", media_type="text/html; charset=utf-8")
 
 
+@app.get("/my")
+def my_page() -> FileResponse:
+    return FileResponse(BASE_DIR / "my.html", media_type="text/html; charset=utf-8")
+
+
 @app.get("/styles.css")
 def styles() -> FileResponse:
     return FileResponse(BASE_DIR / "styles.css", media_type="text/css; charset=utf-8")
@@ -362,6 +560,11 @@ def script() -> FileResponse:
 @app.get("/admin.js")
 def admin_script() -> FileResponse:
     return FileResponse(BASE_DIR / "admin.js", media_type="application/javascript; charset=utf-8")
+
+
+@app.get("/my.js")
+def my_script() -> FileResponse:
+    return FileResponse(BASE_DIR / "my.js", media_type="application/javascript; charset=utf-8")
 
 
 @app.get("/favicon.ico")

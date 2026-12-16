@@ -232,6 +232,19 @@ LLM_MAX_TOKENS=300
 LLM_TEMPERATURE=0.2
 
 DAILY_LIMIT=5
+
+# Почта для кодов входа клиента. Без этих строк письма будут падать
+# файлами в data/mail, и клиент код не увидит.
+SMTP_HOST=smtp.yandex.ru
+SMTP_PORT=465
+SMTP_USER=ваш-ящик@yandex.ru
+SMTP_PASSWORD=пароль-приложения
+SMTP_FROM=ваш-ящик@yandex.ru
+SMTP_TLS=ssl
+CODE_TTL_MINUTES=10
+CODE_ATTEMPTS=5
+MAIL_DIR=data/mail
+
 DB_PATH=data/app.db
 ```
 
@@ -243,6 +256,10 @@ DB_PATH=data/app.db
 - `LLM_MODE=demo` — сайт работает без модели и без ключа. Переключите на `live`,
   когда появится ключ провайдера.
 - `DB_PATH` — относительный путь, считается от корня проекта.
+- `SMTP_*` — ящик, с которого уходят коды входа в кабинет. У Яндекса и Mail.ru
+  обычный пароль не подходит: нужен «пароль для внешнего приложения», его
+  выдают в настройках почты. Порт 465 с `SMTP_TLS=ssl` или 587 с `starttls`.
+  Проверка: запросите код на `/my` и посмотрите, пришло ли письмо.
 
 Права на файл:
 
@@ -443,6 +460,28 @@ Let's Encrypt действует 90 дней. ispmanager продлевает е
 
 ---
 
+## Проверка кабинета после выкладки
+
+1. Откройте `https://ушаковсветло.рф/my`.
+2. Введите почту, на которую есть доступ. Должно прийти письмо с шестью
+   цифрами; если не пришло — проверьте `SMTP_*` в `.env` и папку «Спам».
+3. Введите код. Должен открыться список «Мои заявки».
+4. Оставьте заявку с главной страницы и обновите кабинет — заявка появится.
+5. Выйдите и войдите с другого адреса: заявки первого клиента не должны быть
+   видны.
+
+Без SMTP проверить кабинет можно так: код сохраняется файлом в `data/mail`,
+его видно по SSH:
+
+```bash
+ls -t ~/www/xn--80aeamwjrexmd4d.xn--p1ai/data/mail | head -3
+grep -oE '[0-9]{6}' ~/www/xn--80aeamwjrexmd4d.xn--p1ai/data/mail/*.eml | tail -1
+```
+
+Письма с кодами — временные данные: их можно удалять, на заявки это не влияет.
+
+---
+
 ## Обновление проекта
 
 ```bash
@@ -454,6 +493,145 @@ touch .restart-app
 ```
 
 `.env` и `data/` при обновлении не трогайте.
+
+### Обновление одной командой
+
+В проекте есть `tools/deploy_update.sh`. Он лежит и в архиве `velobike-deploy.zip`.
+Скрипт проверяет архив, делает копию базы, распаковывает файлы, при флаге
+`--clean-requests` очищает заявки, перезапускает приложение и проверяет
+основные адреса.
+
+```bash
+scp velobike-deploy.zip u3761840@xn--80aeamwjrexmd4d.xn--p1ai:~/velobike-deploy.zip
+```
+
+```bash
+ssh u3761840@xn--80aeamwjrexmd4d.xn--p1ai \
+  "cd ~/www/xn--80aeamwjrexmd4d.xn--p1ai && \
+   python -m zipfile -e ~/velobike-deploy.zip . && \
+   bash tools/deploy_update.sh ~/velobike-deploy.zip --clean-requests"
+```
+
+Первая распаковка нужна, чтобы на сервере появился сам скрипт. Дальше его можно
+запускать повторно: `bash tools/deploy_update.sh ~/velobike-deploy.zip`.
+
+Флаг `--clean-requests` стирает заявки, клиентов, коды и счётчик лимита. База и
+таблицы остаются, приложение создаёт их заново при старте. Копия прежней базы
+сохраняется рядом: `data/app.db.bak-<дата>`.
+
+Без флага заявки остаются, а старым строкам миграция выдаёт коды доступа —
+иначе их не открыть в кабинете.
+
+### Данные держим вне веб-корня
+
+nginx отдаёт любой файл из каталога сайта. Поэтому `data/app.db` (заявки с
+именами и контактами) и `data/mail` (письма с кодами входа) в веб-корне держать
+нельзя: `/data/app.db` скачивается с кодом 200.
+
+Правильно — вынести их в домашний каталог:
+
+```bash
+mkdir -p /var/www/u3761840/data/velobike-runtime
+mv data/app.db /var/www/u3761840/data/velobike-runtime/app.db
+mv data/mail   /var/www/u3761840/data/velobike-runtime/mail
+rmdir data
+```
+
+И указать абсолютные пути в `.env`:
+
+```
+DB_PATH=/var/www/u3761840/data/velobike-runtime/app.db
+MAIL_DIR=/var/www/u3761840/data/velobike-runtime/mail
+```
+
+Проверка — все три адреса должны отвечать 404:
+
+```bash
+for p in /data/ /data/app.db /data/mail/; do
+  printf '%-16s %s\n' "$p" "$(curl -s -o /dev/null -w '%{http_code}' https://xn--80aeamwjrexmd4d.xn--p1ai$p)"
+done
+```
+
+### Перезапуск приложения
+
+`touch .restart-app` на этом хостинге не сработал. Работает штатный для
+Passenger способ:
+
+```bash
+cd ~/www/xn--80aeamwjrexmd4d.xn--p1ai
+mkdir -p tmp
+touch tmp/restart.txt
+```
+
+Признак перезапуска — новый процесс:
+
+```bash
+ps -eo pid,etime,cmd | grep velobikeenv | grep -v grep
+```
+
+### Почта Яндекса
+
+Для `study1477352@yandex.ru` рабочие настройки:
+
+```
+SMTP_HOST=smtp.yandex.ru
+SMTP_PORT=465
+SMTP_USER=study1477352@yandex.ru
+SMTP_PASSWORD=<пароль приложения>
+SMTP_FROM=study1477352@yandex.ru
+SMTP_TLS=ssl
+```
+
+Нужен именно пароль приложения из настроек Яндекс.Почты, обычный пароль
+аккаунта SMTP не примет. Проверка:
+
+```bash
+curl -s -X POST https://xn--80aeamwjrexmd4d.xn--p1ai/api/client/code \
+  -H "Content-Type: application/json" \
+  -d '{"email":"study1477352@yandex.ru"}'
+```
+
+В ответе должно быть `"delivery":"smtp"`. Если `"spool"` — SMTP не подхватился,
+проверьте `.env` и перезапустите приложение.
+
+Скрипт также убирает из веб-корня служебные файлы: `DEPLOY.md`,
+`requirements.txt`, `.env.example` и `tools/`. Они нужны при установке, но по
+адресу сайта открывались бы как обычные файлы — например, `/DEPLOY.md`
+отдавался с кодом 200. Скрипт переносит их в `~/velobike-setup`.
+
+**Проверка после выкладки** — эти адреса должны отвечать 404 или 403:
+
+```bash
+for p in /DEPLOY.md /requirements.txt /tools/deploy_update.sh /.env; do
+  printf '%-28s %s\n' "$p" "$(curl -s -o /dev/null -w '%{http_code}' https://xn--80aeamwjrexmd4d.xn--p1ai$p)"
+done
+```
+
+Если `DEPLOY.md` отвечает 200 — служебные файлы остались на сайте, уберите их
+вручную.
+
+### Без SSH: через файловый менеджер панели
+
+Этот путь не требует терминала и пароля в консоли. Всё делается мышью в
+ispmanager.
+
+1. **Файловый менеджер** → каталог сайта
+   `/var/www/u3761840/data/www/xn--80aeamwjrexmd4d.xn--p1ai`.
+2. **Загрузить** `velobike-deploy.zip` в этот каталог.
+3. Выделить архив → **Распаковать** (в текущий каталог). Файлы архива лежат
+   без вложенной папки, поэтому `index.html`, `app/`, `my.html` окажутся там,
+   где нужно.
+4. Удалить сам архив, чтобы он не лежал на сайте.
+5. **Очистить заявки** (если нужно): удалить `data/app.db`, а также
+   `data/app.db-wal` и `data/app.db-shm`, если они есть. Приложение создаст
+   базу заново при старте.
+6. **Перезапустить приложение**: в панели у сайта есть кнопка перезапуска
+   Python-приложения; если её нет — создать в корне сайта пустой файл
+   `.restart-app`.
+7. Подождать 10–15 секунд и открыть `https://ушаковсветло.рф/my`.
+
+`.env` и каталог venv в архиве отсутствуют, поэтому настройки и окружение
+остаются прежними.
 
 ---
 

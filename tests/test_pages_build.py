@@ -58,11 +58,21 @@ class PagesBuildTest(unittest.TestCase):
         self.assertTrue((self.out / "README.md").is_file())
         self.assertTrue((self.out / "assets" / "preview.jpg").is_file())
 
-    def test_admin_links_point_to_live_site(self) -> None:
-        """На Pages админки нет, поэтому ссылки ведут на рабочий домен."""
+    def test_client_links_point_to_live_site(self) -> None:
+        """На Pages личного кабинета нет, поэтому ссылки ведут на рабочий домен."""
         html = (self.out / "index.html").read_text(encoding="utf-8")
-        self.assertNotIn('href="/admin"', html)
-        self.assertIn("xn--80aeamwjrexmd4d.xn--p1ai/admin", html)
+        self.assertNotIn('href="/my"', html)
+        self.assertIn("xn--80aeamwjrexmd4d.xn--p1ai/my", html)
+
+    def test_script_link_points_to_live_site(self) -> None:
+        """Ссылка «Смотреть мои заявки» строится в script.js, не в разметке.
+
+        Если оставить там путь /my, на Pages он приведёт на 404 —
+        кабинета в статике нет.
+        """
+        js = (self.out / "script.js").read_text(encoding="utf-8")
+        self.assertNotIn("link.href = '/my'", js)
+        self.assertIn('link.href = "https://xn--80aeamwjrexmd4d.xn--p1ai/my"', js)
 
     def test_no_absolute_asset_paths(self) -> None:
         """Сайт живёт на подпути /velobyke/, абсолютные пути дали бы 404."""

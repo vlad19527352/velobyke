@@ -82,6 +82,17 @@ class Settings:
     daily_limit: int
     db_path: Path
 
+    # Вход клиента по коду из письма.
+    smtp_host: str
+    smtp_port: int
+    smtp_user: str
+    smtp_password: str
+    smtp_from: str
+    smtp_tls: str
+    mail_dir: Path
+    code_ttl_minutes: int
+    code_attempts: int
+
     @property
     def llm_enabled(self) -> bool:
         return self.llm_mode == "live"
@@ -96,6 +107,16 @@ class Settings:
     def admin_ready(self) -> bool:
         return bool(self.admin_password) and bool(self.session_secret)
 
+    @property
+    def mail_ready(self) -> bool:
+        """Почта настроена: можно отправлять код настоящим письмом.
+
+        Без SMTP код не теряется — он попадает в локальный ящик
+        (data/mail), но клиент его не получит. Для боевого сайта
+        нужен SMTP.
+        """
+        return bool(self.smtp_host)
+
 
 def load_settings() -> Settings:
     load_env()
@@ -104,6 +125,11 @@ def load_settings() -> Settings:
     db_path = Path(db_raw)
     if not db_path.is_absolute():
         db_path = BASE_DIR / db_path
+
+    mail_raw = _env("MAIL_DIR", "data/mail")
+    mail_dir = Path(mail_raw)
+    if not mail_dir.is_absolute():
+        mail_dir = BASE_DIR / mail_dir
 
     return Settings(
         admin_password=_env("ADMIN_PASSWORD"),
@@ -121,6 +147,15 @@ def load_settings() -> Settings:
         demo_scenario=_env("DEMO_SCENARIO", "ok").lower(),
         daily_limit=_env_int("DAILY_LIMIT", 5),
         db_path=db_path,
+        smtp_host=_env("SMTP_HOST"),
+        smtp_port=_env_int("SMTP_PORT", 587),
+        smtp_user=_env("SMTP_USER"),
+        smtp_password=_env("SMTP_PASSWORD"),
+        smtp_from=_env("SMTP_FROM") or _env("SMTP_USER"),
+        smtp_tls=_env("SMTP_TLS", "starttls").lower(),
+        mail_dir=mail_dir,
+        code_ttl_minutes=_env_int("CODE_TTL_MINUTES", 10),
+        code_attempts=_env_int("CODE_ATTEMPTS", 5),
     )
 
 

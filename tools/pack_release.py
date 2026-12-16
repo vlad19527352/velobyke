@@ -30,6 +30,8 @@ SHARED_FILES = [
     "admin.html",
     "admin.js",
     "admin.css",
+    "my.html",
+    "my.js",
 ]
 SHARED_DIRS = ["app", "photos"]
 
@@ -42,7 +44,7 @@ DEPLOY_FILES = [
 ]
 
 # Скрипты, которые нужны на сервере.
-DEPLOY_SCRIPTS = ["tools/server_check.py", "tools/bootstrap.sh"]
+DEPLOY_SCRIPTS = ["tools/server_check.py", "tools/bootstrap.sh", "tools/deploy_update.sh"]
 
 # Только для сдачи.
 SRC_FILES = [
@@ -143,13 +145,19 @@ def build_pages() -> Path:
         else:
             entry.unlink()
 
-    live_admin = "https://xn--80aeamwjrexmd4d.xn--p1ai/admin"
+    live_admin = "https://xn--80aeamwjrexmd4d.xn--p1ai/my"
 
-    for name in ["styles.css", "script.js"]:
-        shutil.copy2(ROOT / name, out_dir / name)
+    shutil.copy2(ROOT / "styles.css", out_dir / "styles.css")
+
+    # В script.js после заявки появляется ссылка на кабинет. На Pages
+    # путь /my дал бы 404, поэтому подставляем адрес рабочего домена.
+    js = (ROOT / "script.js").read_text(encoding="utf-8")
+    js = js.replace("link.href = '/my';", f'link.href = "{live_admin}";')
+    (out_dir / "script.js").write_text(js, encoding="utf-8")
 
     html = (ROOT / "index.html").read_text(encoding="utf-8")
-    html = html.replace('href="/admin"', f'href="{live_admin}"')
+    # На Pages личного кабинета нет: ссылки ведут на рабочий домен.
+    html = html.replace('href="/my"', f'href="{live_admin}"')
     (out_dir / "index.html").write_text(html, encoding="utf-8")
 
     photos = ROOT / "photos"
